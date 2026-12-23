@@ -1,4 +1,7 @@
 Unreleased
+	* mapreduce: `mapreduce()`, `map()`, `currymap()` and `reduce()` raise
+	`ValueError` for a `map_step` below 1 or a `reduce_step` below 2 (these
+	used to create tasks forever)
 	* jug execute: New `--exclude-name` and `--exclude-pattern` options to
 	skip tasks, with the same matching rules as `--name` and `--pattern`.
 	They can be repeated, mixed, and combined with `--name`/`--pattern`

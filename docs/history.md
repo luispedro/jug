@@ -33,6 +33,9 @@
 - Configuration files: settings whose value is a list (currently,
   `exclude-name` and `exclude-pattern` in `[execute]`) take one entry per
   line.
+- `mapreduce.mapreduce`, `mapreduce.map`, `mapreduce.currymap` and
+  `mapreduce.reduce` raise `ValueError` for a `map_step` below 1 or a
+  `reduce_step` below 2. Before, they created tasks until memory ran out.
 
 ### Internal improvements
 

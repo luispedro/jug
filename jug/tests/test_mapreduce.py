@@ -2,6 +2,7 @@ import inspect
 import os
 
 import numpy as np
+import pytest
 from functools import reduce
 
 import jug.mapreduce
@@ -168,3 +169,30 @@ def test_map_slice_dependencies():
     ts.blocks[2].run()
     assert t.can_run()
     assert t.run() == sum(mapper(i) for i in range(5, 10))
+
+
+@task_reset
+def test_reject_steps_that_never_end(monkeypatch):
+    jug.task.Task.store = dict_store()
+    # Fail quickly, rather than run out of memory, if tasks are created forever
+    def capped_task(*args):
+        if len(jug.task.alltasks) > 100:
+            raise RuntimeError('too many tasks')
+        return jug.task.Task(*args)
+    monkeypatch.setattr(jug.mapreduce, 'Task', capped_task)
+    A = list(range(10))
+    with pytest.raises(ValueError):
+        jug.mapreduce.mapreduce(reducer, mapper, A, reduce_step=1)
+    with pytest.raises(ValueError):
+        jug.mapreduce.reduce(reducer, A, reduce_step=1)
+    for step in (0, -1):
+        with pytest.raises(ValueError):
+            jug.mapreduce.mapreduce(reducer, mapper, A, map_step=step)
+        with pytest.raises(ValueError):
+            jug.mapreduce.map(mapper, A, map_step=step)
+        with pytest.raises(ValueError):
+            jug.mapreduce.currymap(mapper2, list(zip(A, A)), map_step=step)
+    assert not jug.task.alltasks
+    t = jug.mapreduce.mapreduce(reducer, mapper, A, map_step=1, reduce_step=2)
+    dfs_run(t)
+    assert t.result == reduce(reducer, map(mapper, A))
