@@ -39,6 +39,13 @@ def _jug_reduce(reducer, inputs):
     reducer = _get_function(reducer)
     return reduce(reducer, chain(inputs))
 
+def _check_step(name, step, minimum):
+    # Smaller steps never end: _break_up would not advance, or each round of
+    # reduce tasks would be as long as the previous one
+    if step < minimum:
+        raise ValueError(f'jug.mapreduce: {name} must be at least {minimum} (got {step!r})')
+
+
 def _break_up(lst, step):
     start = 0
     next = step
@@ -83,13 +90,15 @@ def mapreduce(reducer, mapper, inputs, map_step=4, reduce_step=8):
             Number of mapping operations to do in one go.
             This is what defines an inner task. (default: 4)
     reduce_step : integer, optional
-            Number of reduce operations to do in one go.
+            Number of inputs to reduce in one go, at least 2.
             (default: 8)
 
     Returns
     -------
     task : jug.Task object
     '''
+    _check_step('map_step', map_step, 1)
+    _check_step('reduce_step', reduce_step, 2)
     reducers = [Task(_jug_map_reduce, reducer, mapper, input_i) for input_i in _break_up(inputs, map_step)]
     while len(reducers) > 1:
         reducers = [Task(_jug_reduce, reducer, reduce_i) for reduce_i in _break_up(reducers, reduce_step)]
@@ -239,6 +248,7 @@ def map(mapper, sequence, map_step=4):
     currymap: function
         Curried version of this function
     '''
+    _check_step('map_step', map_step, 1)
     if map_step == 1:
         mapper = _get_function(mapper)
         return [Task(mapper, s) for s in sequence]
@@ -281,6 +291,7 @@ def currymap(mapper, sequence, map_step=4):
     map: function
         Uncurried version of this function
     '''
+    _check_step('map_step', map_step, 1)
     if map_step == 1:
         mapper = _get_function(mapper)
         return [Task(mapper, *s) for s in sequence]
@@ -316,7 +327,7 @@ def reduce(reducer, inputs, reduce_step=8):
     inputs : list of Y
         Tasks or values
     reduce_step : integer, optional
-            Number of reduce operations to do in one go.
+            Number of inputs to reduce in one go, at least 2.
             (default: 8)
 
     Returns
